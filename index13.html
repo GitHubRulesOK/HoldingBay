@@ -1,0 +1,717 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>md2htm2pdf - Markdown Document Wrangler</title>
+<meta name="description" content="Client-side Markdown editor with Mermaid, MathJax, HTML and searchable PDF export."/>
+<!-- MathJax configuration -->
+<script>
+window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']], processEscapes: true }, svg: { fontCache: 'global' },
+        startup: { typeset: false }, options: { skipHtmlTags: [ 'script', 'noscript', 'style', 'textarea', 'pre', 'code' ] } };
+</script>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, sans-serif; background: #fff; color: #111; }
+.hero { text-align: center; padding: 20px 5px; background: #232; color: white; }
+.hero h1 { margin: 0; font-size: 30px; }
+.accent { background: linear-gradient( 90deg, #F55 0%, #A5A 50%, #48F 100% ); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+.tagline { margin-bottom: 0; color: #eee; }
+.layout { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 20px; max-width: 1600px; margin: auto; }
+.pane { background: white; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; min-width: 0; }
+.pane-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 15px; background: #e9edf1; border-bottom: 1px solid #d5d9de; }
+.pane-head h2 { margin: 0; font-size: 17px; }
+.controls { display: flex; gap: 7px; flex-wrap: wrap; }
+button { border: 0; border-radius: 5px; padding: 9px 12px; cursor: pointer; background: #245c87; color: white; font-size: 13px; }
+button:hover { background: #246; }
+button.secondary { background: #456; }
+button.secondary:hover { background: #344; }
+button:disabled { opacity: .6; cursor: wait; }
+#md { display: block; width: 100%; height: 650px; resize: vertical; border: 0; outline: none; padding: 18px; font-family: Consolas, monospace; font-size: 14px; line-height: 1.5; }
+.preview { height: 650px; overflow: auto; padding: 25px; background: #dfe3e8; }
+.doc { background: white; color: #222; max-width: 850px; min-height: 100%; margin: auto; padding: 45px; line-height: 1.5; overflow-wrap: anywhere; }
+.doc h1, .doc h2, .doc h3, .doc h4 { color: #234;  margin-top: 0.5em; }
+.doc h1 { border-bottom: 2px solid #dce3e9; padding-bottom: 5px; }
+.doc p { margin: 0 0 15px; }
+.doc a { color: #159; text-decoration: underline; }
+.doc blockquote { border-left: 4px solid #689; margin: 20px 0; padding: 8px 18px; background: #eee; color: #333; }
+.doc pre { background: #eee; color: #111; border: 1px solid #ccd; border-radius: 5px; padding: 14px; overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; overflow-x: auto; }
+.doc code { font-family: Consolas, monospace; background: #eef; color: #222; padding: 2px 4px; border-radius: 3px; }
+.doc pre code { padding: 0; background: transparent; }
+.doc table { border-collapse: collapse; width: 100%; margin: 18px 0; }
+.doc th, .doc td { border: 1px solid #ccc; padding: 9px; text-align: left; }
+.doc th { background: #eee; color: #224; }
+.doc img { max-width: 100%; height: auto; }
+.doc hr { border: 0; border-top: 1px solid #ccd; margin: 25px 0; }
+/* Mermaid diagrams */
+.doc .mermaid { text-align: center; margin: 25px 0; padding: 15px; background: white; overflow-x: auto; }
+.doc .mermaid svg { max-width: 100%; height: auto; }
+.doc .mermaid-error { background: #fee; color: #922; border: 1px solid #d99; padding: 12px; white-space: pre-wrap; }
+/* MathJax */
+.doc mjx-container { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.doc mjx-container[display="true"] { margin: 20px 0; }
+/* Status bar */
+.status { font-size: 12px; color: #258; padding: 10px 15px; background: #eef; border-top: 1px solid #dee; min-height: 36px; }
+.status.error { color: #a22; background: #fee; }
+/* Responsive layout */
+@media(max-width: 850px) { .layout { grid-template-columns: 1fr; } #md, .preview { height: 400px; } .doc { padding: 22px; } }
+/* Print document only */
+@media print { @page { size: A4; margin: 18mm; }
+  body { background: white !important; color: #000 !important; }
+  .hero, .pane:first-child, .pane-head, footer, .status { display: none !important; }
+  .layout { display: block; padding: 0; margin: 0; max-width: none; }
+  .pane, .preview { border: 0; padding: 0; margin: 0; height: auto; overflow: visible; background: white; }
+  .doc { max-width: none; min-height: 0; margin: 0; padding: 0; color: #000; background: white; font-size: 10.5pt; line-height: 1.5; }
+  .doc h1, .doc h2, .doc h3 { color: #000; break-after: avoid; }
+  .doc pre, .doc blockquote, .doc table, .doc img, .doc .mermaid { break-inside: avoid; }
+  .doc a { color: #000; }
+  .doc pre, .doc code { color: #000; background: #eee; }
+  .doc th { background: #ddd !important; color: #000; }
+}
+#mdContextMenu { position: fixed; z-index: 9999; background: #f4f4f4; color: #222; border: 1px solid #888; box-shadow: 2px 3px 8px #888; padding: 4px; min-width: 130px; }
+#mdContextMenu[hidden] { display: none; }
+#mdContextMenu button { display: block; width: 100%; text-align: left; color: #222; background: #eee; border: 0; padding: 7px 12px; cursor: pointer; font: inherit; }
+#mdContextMenu button:hover { background: #dce8f5; color: #111; }
+#mdContextMenu hr { border: 0; border-top: 1px solid #ccc; }
+</style>
+
+</head><body>
+
+<header class="hero">
+    <h1>.md (.txt) to <span class="accent">.html (print/save to .pdf) Editor / Converter</span></h1>
+    <p class="tagline">
+        Markdown to readable HTML, diagrams, mathematics and searchable PDF.
+        All processing is local in your browser. NO data is sent online.
+    </p>
+</header>
+
+<main class="layout">
+  <!-- MARKDOWN INPUT -->
+    <section class="pane">
+        <div class="pane-head">
+            <h2>Markdown Source</h2>
+            <div class="controls">
+                <button id="importBtn" type="button">Import File</button>
+                <button class="secondary" id="clearBtn" type="button">Clear</button>
+                <span id="clearConfirm" hidden>Clear document?
+                  <button id="confirmClearBtn" type="button">Yes</button><button id="cancelClearBtn" type="button">Cancel</button>
+                </span>
+                <input type="file" id="fileInput" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden/>
+            </div>
+        </div>
+        <textarea id="md" spellcheck="false" placeholder="# Paste (CTRL + V) or import Markdown here..."></textarea>
+        <div id="mdContextMenu" hidden>
+            <button type="button" data-action="cut">Cut</button>
+            <button type="button" data-action="copy">Copy</button>
+            <button type="button" data-action="paste">For Paste use Ctrl + V</button>
+            <hr>
+            <button type="button" data-action="selectAll">Select All</button>
+        </div>
+        <div class="status" id="inputStatus">
+            Markdown editor ready.
+        </div>
+    </section>
+  <!-- DOCUMENT PREVIEW -->
+    <section class="pane">
+        <div class="pane-head">
+            <h2>Document Preview</h2>
+            <div class="controls">
+                <button id="mdBtn" type="button">Save MD</button>
+                <button id="htmlBtn" type="button">Save HTML</button>
+                <button class="secondary" id="txtBtn" type="button">Save TXT</button>
+                <button id="pdfBtn" type="button">Print / Save PDF</button>
+            </div>
+        </div>
+        <div class="preview" id="preview">
+            <div class="doc" id="doc"></div>
+        </div>
+        <div class="status" id="status">
+            Ready.
+        </div>
+    </section>
+</main>
+<footer>
+    100% client-side &middot; Your Markdown never leaves this page.
+</footer>
+
+<!-- CDN LIBRARIES -->
+<script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<script>
+(function () { "use strict";
+    const mdId = document.getElementById("md"); const htId = document.getElementById("doc"); const fileInput = document.getElementById("fileInput");
+    const statusEl = document.getElementById("status"); const inputStatus = document.getElementById("inputStatus");
+    const importBtn = document.getElementById("importBtn"); const clearBtn = document.getElementById("clearBtn"); const mdBtn = document.getElementById("mdBtn"); const htmlBtn = document.getElementById("htmlBtn"); const txtBtn = document.getElementById("txtBtn"); const pdfBtn = document.getElementById("pdfBtn");
+    let currentFilename = "document"; let renderVersion = 0; let renderQueue = Promise.resolve();
+    // -----------------------
+    // MARKDOWN INITIALISATION
+    // -----------------------
+    const md = window.markdownit({ html: false, linkify: true, breaks: true, typographer: true });
+    // Custom Mermaid fenced block renderer.
+    const defaultFence = md.renderer.rules.fence ||
+        function(tokens, idx, options, env, self) { return self.renderToken(tokens, idx, options); };
+    md.renderer.rules.fence = function(
+        tokens, idx, options, env, self
+    ) { const token = tokens[idx]; const language = token.info.trim().toLowerCase();
+        if (language === "mermaid") { return '<div class="mermaid">' + md.utils.escapeHtml(token.content) + '</div>'; }
+        return defaultFence( tokens, idx, options, env, self );
+    };
+    // -----------------------
+    // MERMAID INITIALISATION
+    // -----------------------
+    if (window.mermaid) { mermaid.initialize(
+        { startOnLoad: false, securityLevel: "strict", theme: "default", flowchart: { htmlLabels: false, useMaxWidth: true }
+        });
+    }
+    // -----------------------
+    // STATUS HANDLING
+    // -----------------------
+    function setStatus(message, error = false) { statusEl.textContent = message; statusEl.classList.toggle("error", error); }
+    // -----------------------
+    // RENDER MERMAID DIAGRAMS
+    // -----------------------
+    async function renderMermaid(version) {
+        if (!window.mermaid) { return; }
+        const diagrams = Array.from(htId.querySelectorAll(".mermaid"));
+        let errors = 0;
+        for (let i = 0; i < diagrams.length; i++) {
+            if (version !== renderVersion) { return; }
+            const element = diagrams[i]; const source = element.textContent;
+            try {
+                const result = await mermaid.render( "mermaid-" + version + "-" + i, source );
+                if (version !== renderVersion) { return; }
+                element.dataset.source = source;         element.innerHTML = result.svg;         element.classList.remove("mermaid-error");
+                if (result.bindFunctions) { result.bindFunctions(element); }
+            } catch (error) {
+                errors++;
+                element.classList.add("mermaid-error");
+                element.textContent =
+                    "Mermaid rendering error:\n" +
+                    String(error.message || error);
+                console.error("Mermaid error:", error); }
+        }
+    return errors; }
+
+    // -----------------------
+    // RENDER MATHJAX
+    // -----------------------
+    async function renderMath() { if ( window.MathJax && window.MathJax.typesetPromise ) { await MathJax.typesetPromise([htId]); } }
+
+    // -----------------------
+    // COMPLETE DOCUMENT RENDER
+    // -----------------------
+    function render() {
+        const version = ++renderVersion;
+        if (
+            window.MathJax && MathJax.typesetClear
+        ) { MathJax.typesetClear([htId]); }
+        htId.innerHTML = md.render(mdId.value);
+        setStatus("Rendering document...");
+        renderQueue = renderQueue
+            .catch(error => { console.error(error); })
+            .then(async () => {
+                if (version !== renderVersion) { return; }
+                const diagramErrors = await renderMermaid(version);
+                if (version !== renderVersion) { return; }
+                await renderMath();
+                if (version !== renderVersion) { return; }
+                const diagramCount = htId.querySelectorAll( ".mermaid svg" ).length;
+                const equationCount = htId.querySelectorAll( "mjx-container" ).length;
+                let message = "Document ready. " + diagramCount + " diagram(s), " + equationCount + " mathematical expression(s).";
+                if (diagramErrors > 0) { message += " " + diagramErrors + " diagram(s) need attention."; }
+                setStatus( message, diagramErrors > 0 );
+            });
+        return renderQueue;
+    }
+
+    // -----------------------
+    // FILENAME HANDLING
+    // -----------------------
+    function safeFilename(name) { return String(name) .replace(/\.[^/.]+$/, "") .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_") .trim() .slice(0, 100) || "document"; }
+
+    // -----------------------
+    // FILE IMPORT
+    // -----------------------
+    importBtn.addEventListener("click", function() { fileInput.value = ""; fileInput.click(); });
+    fileInput.addEventListener("change", function() {
+        const file = this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+    reader.onload = async function() {
+        try {
+            mdId.value = reader.result;
+            currentFilename = safeFilename(file.name);
+            inputStatus.textContent = "Imported: " + file.name;
+            await render();
+        } catch (error) {
+            inputStatus.textContent = "Unable to render selected file.";
+            console.error(error);
+        }
+    };
+    reader.onerror = function() {
+        inputStatus.textContent = "Unable to read the selected file.";
+        console.error(reader.error);
+        };
+    reader.readAsText(file, "UTF-8");
+    });
+
+    // -----------------------
+    // CLEAR INPUT
+    // -----------------------
+    let previousFocus = false;
+    let previousStart = 0;
+    let previousEnd = 0;
+    const clearConfirm = document.getElementById("clearConfirm");
+    const confirmClearBtn = document.getElementById("confirmClearBtn");
+    const cancelClearBtn = document.getElementById("cancelClearBtn");
+    clearBtn.addEventListener("click", function() {
+        if (previousFocus) { previousStart = mdId.selectionStart; previousEnd = mdId.selectionEnd; }
+        if (!mdId.value.trim()) return;
+        clearConfirm.hidden = false;
+    });
+    confirmClearBtn.addEventListener("click", function() {
+        mdId.value = "";
+        currentFilename = "document";
+        inputStatus.textContent = "Document cleared.";
+        clearConfirm.hidden = true;
+        render();
+        mdId.focus();
+        mdId.setSelectionRange(0, 0);
+    });
+    cancelClearBtn.addEventListener("click", function() {
+        clearConfirm.hidden = true;
+        if (previousFocus) {
+            mdId.focus();
+            mdId.setSelectionRange(previousStart, previousEnd);
+        }
+    });
+
+    // -----------------------
+    // LIVE PREVIEW
+    // -----------------------
+    mdId.addEventListener("input", function() {
+        inputStatus.textContent =
+            "Markdown modified.";
+        render();
+    });
+
+    // -----------------------
+    // MARKDOWN CONTEXT MENU
+    // -----------------------
+    const mdContextMenu = document.getElementById("mdContextMenu");
+    let mdMenuStart = 0;
+    let mdMenuEnd = 0;
+    mdId.addEventListener("contextmenu", function(e) {
+        e.preventDefault();
+        mdMenuStart = mdId.selectionStart;
+        mdMenuEnd = mdId.selectionEnd;
+        mdContextMenu.style.left = e.clientX + "px";
+        mdContextMenu.style.top = e.clientY + "px";
+        mdContextMenu.hidden = false;
+    });
+    document.addEventListener("click", function(e) {
+        if (!mdContextMenu.contains(e.target)) { mdContextMenu.hidden = true; }
+    });
+    mdContextMenu.addEventListener("click", async function(e) {
+        const action = e.target.dataset.action;
+        if (!action) return;
+        mdContextMenu.hidden = true;
+        mdId.focus();
+        if (action === "selectAll") { mdId.select(); return; }
+        if (action === "copy" || action === "cut") {
+            if (mdMenuStart === mdMenuEnd) return;
+            const selected = mdId.value.substring(
+                mdMenuStart, mdMenuEnd
+            );
+            try {
+                await navigator.clipboard.writeText(selected);
+                if (action === "cut") {
+                    mdId.setRangeText( "", mdMenuStart, mdMenuEnd, "start" );
+                    render();
+                }
+            } catch (error) {
+                console.error("Clipboard operation failed:", error);
+                inputStatus.textContent =
+                    "Clipboard operation unavailable.";
+            }
+        }
+// paste is restricted permission it must be manual key
+        if (action === "paste") {
+            try {
+                const text = await navigator.clipboard.readText();
+                mdId.setRangeText( text, mdId.selectionStart, mdId.selectionEnd, "end" );
+                render();
+         } catch (error) {
+                inputStatus.textContent =
+                    "Paste unavailable. Use Ctrl+V.";
+         }
+       }
+//or
+//if (action === "paste") {
+//    inputStatus.textContent =
+//        "Paste via Ctrl+V (native clipboard access only).";
+//}
+
+
+    });
+
+    // -----------------------
+    // STANDALONE HTML EXPORT
+    // -----------------------
+    function escapeHTML(value) { return String(value).replace(
+        /[&<>"']/g, function(character) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]; }
+        );
+    }
+    function buildHTML() {
+        const content = htId.innerHTML; const title = currentFilename;
+        const css = `
+* { box-sizing: border-box; }
+body { font-family: Arial, sans-serif; color: #222; background: white; max-width: 850px; margin: 30px auto; padding: 10px; line-height: 1.25; overflow-wrap: anywhere; }
+h1,h2,h3,h4 { color: #124; line-height: 1.3; margin-top: 1em; margin-bottom: 0.35em; }
+a { color: #159; }
+p { margin-top: 0.35em; margin-bottom: 0.65em; }
+pre { background: #eef; color: #111; border: 1px solid #ccc; padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+code { font-family: Consolas, monospace; background: #eff; }
+pre code { background: transparent; }
+blockquote { border-left: 4px solid #68a; padding: 8px 18px; background: #eee; }
+table { border-collapse: collapse; width: 100%; margin: 18px 0; }
+th,td { border: 1px solid #ccc; padding: 9px; text-align: left; }
+th { background: #eef; }
+img { max-width: 100%; height: auto; }
+.mermaid { text-align: center; margin: 20px 0; overflow-x: auto; }
+.mermaid svg { max-width: 100%; height: auto; }
+mjx-container { max-width: 100%; overflow-x: auto; }
+@media print { @page { size: A4; margin: 18mm; }
+    body { margin: 0; padding: 0; }
+    pre,blockquote,table,img,.mermaid { break-inside: avoid; }
+    h1,h2,h3 { break-after: avoid; } }`;
+        return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
+<title>${escapeHTML(title)}</title>
+<style>
+${css}
+</style></head><body>
+${content}
+</body></html>`;
+    }
+
+    // -----------------------
+    // COMMON FILE SAVE
+    // -----------------------
+    async function saveFile( getContent, filename, mimeType, description, extensions ) {
+        try {
+            // Open Save As immediately from the button action.
+            const pickerPromise = window.showSaveFilePicker({
+                suggestedName: filename,
+                types: [{ description: description, accept: { [mimeType]: extensions } }]
+            }).then( handle => ({ handle }), error => ({ error }) );
+            // Prepare the requested export content.
+            const content = await getContent();
+            const result = await pickerPromise;
+            if (result.error) throw result.error;
+            const blob = new Blob( [content], { type: mimeType + ";charset=utf-8" } );
+            const writable = await result.handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            setStatus(filename + " saved successfully.");
+            return true;
+            } catch (error) {
+                if (error.name === "AbortError") {
+                setStatus("Save cancelled.");
+                } else {
+                setStatus("Save failed: " + error.message, true);
+                console.error(error);
+                }
+            return false;
+        }
+    }
+
+    // -----------------------
+    // MARKDOWN EXPORT
+    // -----------------------
+    mdBtn.addEventListener("click", async function() {
+        mdBtn.disabled = true;
+        try {
+            await saveFile( () => mdId.value, currentFilename + ".md", "text/markdown", "Markdown Document", [".md", ".markdown"] );
+        } finally {
+            mdBtn.disabled = false;
+        }
+    });
+
+    // -----------------------
+    // HTML EXPORT
+    // -----------------------
+    htmlBtn.addEventListener("click", async function() {
+        htmlBtn.disabled = true;
+        try {
+            await saveFile(
+                async () => { await renderQueue; return buildHTML(); },
+                currentFilename + ".html", "text/html", "HTML Document", [".html", ".htm"]
+            );
+        } finally {
+            htmlBtn.disabled = false;
+        }
+    });
+
+    // -----------------------
+    // TXT EXPORT
+    // -----------------------
+    txtBtn.addEventListener("click", async function() {
+        txtBtn.disabled = true;
+        try {
+            await saveFile(
+                async () => { await renderQueue; return htmlToStructuredText(htId); },
+                currentFilename + ".txt", "text/plain", "Plain Text Document", [".txt"]
+            );
+        } finally {
+            txtBtn.disabled = false;
+        }
+    });
+
+    // -----------------------
+    // STRUCTURED PLAIN TEXT EXPORT
+    // -----------------------
+    function htmlToStructuredText(root) {
+        const lines = [];
+        function add(text) { if (text !== "") lines.push(text); }
+        function blank() { if ( lines.length && lines[lines.length - 1] !== "" ) { lines.push(""); } }
+        function clean(text) { return String(text || "") .replace(/\u00a0/g, " ") .replace(/[ \t\r\n]+/g, " ") .trim(); }
+    // Collect inline content without breaking words apart.
+    function inlineText(node) {
+        if (node.nodeType === Node.TEXT_NODE) { return node.textContent; }
+        if (node.nodeType !== Node.ELEMENT_NODE) { return ""; }
+        const tag = node.tagName.toLowerCase();
+        if (tag === "br") return "\n";
+        // Ignore SVG graphics and their internal text nodes.
+        if (tag === "svg") return "";
+        // Extract mathematical text from MathJax accessibility.
+        if (tag === "mjx-container") {
+            const math = node.getAttribute("aria-label");
+            if (math) return math;
+            const annotation = node.querySelector(
+                'annotation[encoding="application/x-tex"]'
+            );
+            if (annotation) return annotation.textContent;
+            const assistive = node.querySelector(
+                "mjx-assistive-mml"
+            );
+            if (assistive) { return clean(assistive.textContent); }
+            return "[Mathematical expression]"; }
+        if (tag === "a") {
+            const label = clean(
+                Array.from(node.childNodes)
+                    .map(inlineText)
+                    .join("")
+            );
+            const url = node.getAttribute("href");
+            return url && url !== label
+                ? label + " (" + url + ")"
+                : label; }
+        if (tag === "img") { return "[Image: " + (node.alt || "No description") + "]"; }
+        return Array.from(node.childNodes)
+            .map(inlineText)
+            .join(""); }
+    function cellText(cell) { return clean( Array.from(cell.childNodes) .map(inlineText) .join("") ); }
+    // Convert tables into aligned text columns.
+    function convertTable(table) {
+        const rows = Array.from( table.querySelectorAll("tr") );
+        if (!rows.length) return;
+        const data = rows.map(row => Array.from(row.children) .filter(cell => ["TD", "TH"].includes(cell.tagName) ) .map(cellText) );
+        const columnCount = Math.max( ...data.map(row => row.length) );
+        const widths = Array(columnCount).fill(0);
+        data.forEach(row => { row.forEach((cell, i) => { widths[i] = Math.max( widths[i], cell.length ); }); } );
+        function formatRow(row) { return widths.map((width, i) => (row[i] || "").padEnd(width) ).join(" | ").trimEnd(); }
+        blank();
+        data.forEach((row, index) => {
+            add(formatRow(row));
+            if (index === 0) { add( widths.map(width => "-".repeat(Math.max(width, 3)) ).join("-+-") ); }
+        });
+        blank();
+    }
+    // Process block-level HTML elements.
+    function walk(node, depth = 0) {
+        if (node.nodeType !== Node.ELEMENT_NODE) { return; }
+        const tag = node.tagName.toLowerCase();
+        // Tables.
+        if (tag === "table") { convertTable(node);     return; }
+        // Headings.
+        if (/^h[1-6]$/.test(tag)) {
+            blank();
+            const heading = clean(inlineText(node));
+            add(heading.toUpperCase());     add("=".repeat(Math.min(60, heading.length)));
+            blank();     return; }
+        // Paragraphs.
+        if (tag === "p") {
+            blank();
+            add(clean(inlineText(node)));
+            blank();     return; }
+        // Blockquotes.
+        if (tag === "blockquote") {
+            blank();
+            const text = clean(inlineText(node));
+            text.split("\n").forEach(line => { add("> " + line); });
+            blank();     return; }
+        // Code blocks.
+        if (tag === "pre") {
+            blank();
+            const code = node.innerText || node.textContent;
+            add("```");
+            code.replace(/\n$/, "")
+                .split("\n")
+                .forEach(line => add(line));
+            add("```");
+            blank();     return; }
+        // Lists.
+        if (tag === "ul" || tag === "ol") {
+            let number = 1;
+            Array.from(node.children).forEach(item => {
+                if (item.tagName.toLowerCase() !== "li") { return; }
+                const prefix = tag === "ol" ? number++ + ". " : "- ";
+                add( "  ".repeat(depth) + prefix + clean(inlineText(item)) );
+                // Preserve nested lists.
+                Array.from(item.children).forEach(child => { if ( ["UL", "OL"].includes(child.tagName) ) { walk(child, depth + 1); } });
+            });
+            blank();
+            return;
+        }
+        // Mermaid diagrams.
+        if ( node.classList && node.classList.contains("mermaid") ) {
+            blank();
+            add("[Mermaid diagram]"); add(node.dataset.source || "[Diagram source unavailable]");
+            blank(); return;
+        }
+        // Horizontal rule.
+        if (tag === "hr") {
+            blank();     add("----------------------------------------");     blank();
+            return; }
+        // Skip SVG graphics.
+        if (tag === "svg") return;
+        // Skip MathJax SVG internals.
+        // Their parent mjx-container handles extraction.
+        if (tag === "mjx-container") {
+            blank();     add(inlineText(node));     blank();
+            return; }
+        // Handle other block elements.
+        if (["div", "section", "article"].includes(tag)) {
+            Array.from(node.childNodes).forEach(child => {
+                if (child.nodeType === Node.ELEMENT_NODE) { walk(child, depth); }
+            });
+            return; }
+        // Inline content at root level.
+        const text = clean(inlineText(node));
+        if (text) add(text); }
+    Array.from(root.childNodes).forEach(node => {
+        if (node.nodeType === Node.ELEMENT_NODE) { walk(node); }
+ });
+    return lines
+        .join("\n")
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim(); }
+
+    // -----------------------
+    // WAIT FOR DOCUMENT IMAGES
+    // -----------------------
+    async function waitForImages(doc) {
+        const images = Array.from( doc.images || [] );
+        await Promise.all(
+            images.map(function(img) {
+                if (img.complete) { return Promise.resolve(); }
+                return new Promise(function(resolve) {
+                    img.addEventListener( "load", resolve, { once: true } );
+                    img.addEventListener( "error", resolve, { once: true } );
+                });
+            })
+        );
+    }
+
+    // -----------------------
+    // NATIVE PRINT / SAVE PDF
+    // -----------------------
+    pdfBtn.addEventListener("click", async function() {
+        pdfBtn.disabled = true;
+        try {
+            // Ensure the current document is rendered.
+            await renderQueue;
+            // Wait for document images.
+            await waitForImages(document);
+            // Wait for available fonts.
+            if (document.fonts && document.fonts.ready) {
+                await document.fonts.ready;
+            }
+            setStatus( "Print document prepared. Select Save as PDF." );
+            // Print the existing page, not a new window.
+            window.print();
+        } catch (error) {
+            setStatus( "Unable to prepare PDF: " + error.message, true );
+// there may be no visible console !
+            console.error(error);
+        } finally {
+            pdfBtn.disabled = false;
+        }
+    });
+
+    // -----------------------
+    // INITIAL SAMPLE
+    // -----------------------
+    const SAMPLE = `# md2htm2pdf (mdWrangler)
+Welcome to Markdown Document Wrangler.
+This is a demonstration HTML text file you can edit 
+## 1. Baseline Markdown
+(I.E. SeText 1992 / Swartz & Gruber (DarlingFireball) 2003 / CommonMark styling 2014) Is basically only plain text input styling (like earlier WordStar 1978 was). To provide simpler marked-up plain text suitable for conversion to valid, well-formed XHTML or HTML, encoding. Thus has NO native enablers such as embed  HTML tags, LaTeX, MathJaX nor Darling Mermaids, those are extensions,  generally added in the HTML output.
+
+This proof of concept document editor is NOT "Strict Md" but supports **bold**, *italic*, lists, tables and links, plus mathjax and mermaid enablers.
+- Markdown editing
+- Local file import
+- HTML export
+- Native PDF printing
+- Can be run standalone (OFFline) as an Edge APPlication or an internal SumatraPDF-Extra
+
+## 2. Mathematics (Not all may be supported)
+Inline mathematics:
+\\( E = mc^2 \\)
+Display mathematics:
+$$
+E = mc^2
+$$
+An integral:
+$$
+\\int_0^\\infty e^{-x^2} dx =
+\\frac{\\sqrt{\\pi}}{2}
+$$
+
+## 3. Mermaid diagrams
+\`\`\`mermaid
+flowchart TD
+    A[Import Markdown] --> B[Edit Content]
+    B --> C[Render HTML]
+    C --> D[Mermaid]
+    C --> E[MathJax]
+    D --> F[Export]
+    E --> F
+    F --> G[HTML or PDF]
+\`\`\`
+
+## 4. Example table
+| Feature | Supported |
+|---|---|
+| Markdown | Yes |
+| Mermaid | Yes |
+| MathJax | Yes |
+| HTML export | Yes |
+| PDF printing | Yes |
+| Plain text | Yes |
+
+## 5. Code
+\`\`\`javascript
+function hello() { console.log("Hello World"); }
+\`\`\`
+
+## 6. Important
+- The exported HTML contains the rendered SVG diagrams and mathematical expressions.
+- The PDF uses the browser's native print engine, rather than converting the document into a screenshot.
+- Your Markdown source remains editable throughout, and the PDF should be searchable text..
+`;
+    mdId.value = SAMPLE;
+    // Initial rendering.
+    render();
+})();
+</script>
+</body>
+</html>
